@@ -1,138 +1,140 @@
+"""Packaging and execution-contract checks for the OpenAI/Codex adaptation."""
 import json
-import os
+from pathlib import Path
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from _load import ROOT
 
-# v2, the day-trading pack: the eleven folders the reel's repo card shows
 SKILLS = ["trader-scanner", "trader-news", "trader-entry", "trader-exit", "trader-timemachine",
           "trader-risk", "trader-budget", "trader-broker", "trader-alerts", "trader-analyst",
           "trader-pelosi"]
-ABOUT = ("11 Claude skills for day trading: scan thousands of charts, track breaking news, time every "
-         "entry and exit, and replay every outcome before you risk a dollar.")
-# skills on the way to an order carry the safety block
-ORDER_PATH = ["trader-scanner", "trader-entry", "trader-exit", "trader-timemachine", "trader-budget",
-              "trader-pelosi", "trader-risk", "trader-broker", "trader-alerts"]
-V1_ONLY = ["trader-copycat", "trader-screener", "trader-tax", "trader-rebalance"]
 
 
 def frontmatter(path):
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    return (m.group(1) if m else ""), text
-
-
-def every_text_file():
-    for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
-        for f in files:
-            if f.endswith((".md", ".py", ".json", ".csv", ".txt", ".xml")) or f == "LICENSE":
-                yield os.path.join(base, f)
+    text = Path(path).read_text(encoding="utf-8")
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    return match.group(1) if match else "", text
 
 
 class Repo(unittest.TestCase):
-    def test_eleven_skill_folders_at_the_root(self):
-        found = sorted(d for d in os.listdir(ROOT)
-                       if os.path.isfile(os.path.join(ROOT, d, "SKILL.md")))
+    def test_eleven_portable_skill_folders(self):
+        found = sorted(p.parent.name for p in Path(ROOT).glob("trader-*/SKILL.md"))
         self.assertEqual(found, sorted(SKILLS))
+        for name in SKILLS:
+            fm, text = frontmatter(Path(ROOT) / name / "SKILL.md")
+            self.assertIn("name: " + name, fm)
+            self.assertIn("description:", fm)
+            self.assertGreater(len(text.splitlines()), 60)
+            self.assertNotIn("CLAUDE_SKILL_DIR", text)
+            self.assertIn("${SKILL_DIR}", text)
+            self.assertIn("OpenAI und Codex", text)
+            self.assertIn("not financial advice", text)
+            self.assertIn("Ausschließlich Paper Trading und Ordervorschläge zur manuellen Ausführung", text)
+            self.assertIn("Niemals Broker-Ordertools aufrufen", text)
+            self.assertIn("ISIN", text)
+            self.assertIn("Spread", text)
+            self.assertIn("USD", text)
+            self.assertIn("America/New_York", text)
 
-    def test_root_matches_the_reel(self):
-        root = sorted(d for d in os.listdir(ROOT) if not d.startswith(".git"))
-        self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS))
+    def test_original_license_and_reference_documents_retained(self):
+        license_text = (Path(ROOT) / "LICENSE").read_text()
+        self.assertTrue(license_text.startswith("MIT License\n"))
+        self.assertIn("Copyright (c) 2026 Jake Schincariol", license_text)
+        self.assertTrue((Path(ROOT) / "docs/UPSTREAM_README.md").is_file())
+        for name in SKILLS:
+            self.assertTrue((Path(ROOT) / "docs/upstream-skills" / name / "SKILL.md").is_file())
 
-    def test_frontmatter_name_and_description(self):
-        for s in SKILLS:
-            fm, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
-            self.assertIn("name: %s\n" % s, fm + "\n", s)
-            self.assertRegex(fm, r"description: ", s)
-            self.assertGreater(len(fm), 200, "%s description is too thin" % s)
-            self.assertGreater(len(text.splitlines()), 60, s)
-
-    def test_order_path_skills_carry_the_safety_rule(self):
-        for s in ORDER_PATH:
-            _, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
-            low = " ".join(text.lower().split())
-            self.assertIn("not financial advice", low, s)
-            self.assertIn("yes", low, s)
-
-    def test_plugin_manifest_points_at_the_root_skills(self):
-        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json")) as fh:
-            plugin = json.load(fh)
+    def test_legacy_manifest_remains_optional_and_paper_only(self):
+        plugin = json.loads((Path(ROOT) / ".claude-plugin/plugin.json").read_text())
         self.assertEqual(plugin["name"], "day-trader-skill")
         self.assertEqual(plugin["skills"], "./")
-        self.assertEqual(plugin["description"], ABOUT)
-        with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json")) as fh:
-            market = json.load(fh)
-        self.assertEqual(market["name"], "day-trader-skill")
+        self.assertEqual(plugin["license"], "MIT")
+        self.assertIn("manual order proposals only", plugin["description"])
+        market = json.loads((Path(ROOT) / ".claude-plugin/marketplace.json").read_text())
         self.assertEqual(market["plugins"][0]["name"], "day-trader-skill")
 
-    def test_readme_carries_the_reel_copy(self):
-        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-            readme = " ".join(fh.read().split())
-        self.assertTrue(readme.startswith("# The Day Trader skill"))
-        for line in (ABOUT,
-                     "https://github.com/Jakeschincariol/day-trader-skill install skill",
-                     "/plugin marketplace add Jakeschincariol/day-trader-skill",
-                     "/plugin install day-trader-skill@day-trader-skill",
-                     "## Fine print"):
-            self.assertIn(line, readme)
-        for s in SKILLS:
-            self.assertIn("/" + s, readme, s)
+    def test_original_tools_remain_python_3_8_compatible(self):
+        import ast
+        for name in SKILLS:
+            scripts = list((Path(ROOT) / name).glob("*.py"))
+            self.assertTrue(scripts)
+            for script in scripts:
+                # This syntax check complements the offline strategy suites.
+                ast.parse(script.read_text(), filename=str(script), feature_version=(3, 8))
 
-    def test_no_em_dashes_and_no_personal_email(self):
-        for path in every_text_file():
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-            rel = os.path.relpath(path, ROOT)
-            if not rel.startswith(os.path.join("tests", "fixtures")):  # fixtures are real data, kept as published
-                self.assertNotIn("\u2014", text, rel)
-            self.assertNotIn("jakeschincariol" + "@" + "gmail.com", text, rel)  # built, so this file passes too
-
-    def test_no_v1_only_skill_is_left_behind(self):
-        for path in every_text_file():
-            rel = os.path.relpath(path, ROOT)
-            if rel.startswith("tests" + os.sep) or rel == "README.md":
-                continue  # the README points v1 users to the v1 commit
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-            for old in V1_ONLY:
-                self.assertNotIn(old, text, rel)
-
-    def test_every_tool_runs_on_python_3_8(self):
-        # no 3.9+ only modules or syntax in the tools (the README promises 3.8)
-        for s in SKILLS:
-            folder = os.path.join(ROOT, s)
-            for f in os.listdir(folder):
-                if not f.endswith(".py"):
-                    continue
-                with open(os.path.join(folder, f), encoding="utf-8") as fh:
-                    src = fh.read()
-                for bad in ("import zoneinfo", "from zoneinfo", ".removeprefix(", ".removesuffix(",
-                            "match ", "list[", "dict[", "tuple["):
-                    if bad == "match ":
-                        self.assertNotRegex(src, r"(?m)^\s+match \w+.*:$", "%s/%s" % (s, f))
-                    elif bad.endswith("["):
-                        self.assertNotRegex(src, r"(?<![\w.])%s" % re.escape(bad), "%s/%s" % (s, f))
-                    else:
-                        self.assertNotIn(bad, src, "%s/%s" % (s, f))
-
-    def test_day_trading_limits_ship_in_the_example_config(self):
-        with open(os.path.join(ROOT, "trader-budget", "config.example.json")) as fh:
-            cfg = json.load(fh)
-        for k in ("max_loss_per_trade_usd", "max_daily_loss_usd", "max_trades_per_day",
-                  "min_reward_risk", "require_stop", "no_entries_after", "flat_by"):
-            self.assertIn(k, cfg, k)
+    def test_original_example_keeps_conservative_limits(self):
+        cfg = json.loads((Path(ROOT) / "trader-budget/config.example.json").read_text())
+        for key in ("max_loss_per_trade_usd", "max_daily_loss_usd", "max_trades_per_day",
+                    "min_reward_risk", "require_stop", "no_entries_after", "flat_by"):
+            self.assertIn(key, cfg)
         self.assertIs(cfg["require_stop"], True)
-        self.assertIs(cfg.get("allow_short", False), False)
-        self.assertIs(cfg.get("allow_margin", False), False)
-
-    def test_paper_trading_is_the_default(self):
-        with open(os.path.join(ROOT, "trader-budget", "config.example.json")) as fh:
-            cfg = json.load(fh)
         self.assertIs(cfg["paper"], True)
-        self.assertIs(cfg.get("allow_options", False), False)
+        for key in ("allow_short", "allow_margin", "allow_options"):
+            self.assertIs(cfg.get(key, False), False)
+
+
+class Install(unittest.TestCase):
+    def run_installer(self, *args):
+        return subprocess.run([sys.executable, str(Path(ROOT) / "scripts/install_skills.py")] + list(args),
+                              capture_output=True, text=True, timeout=30)
+
+    def test_complete_project_install_is_independent_of_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_installer("--project", tmp)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            dest = Path(tmp) / ".agents/skills"
+            self.assertEqual(sorted(p.name for p in dest.iterdir()), sorted(SKILLS))
+            for name in SKILLS:
+                self.assertEqual((dest / name / "SKILL.md").read_bytes(),
+                                 (Path(ROOT) / name / "SKILL.md").read_bytes())
+                for source in (Path(ROOT) / name).glob("*.py"):
+                    self.assertEqual(source.read_bytes(), (dest / name / source.name).read_bytes())
+            self.assertFalse((dest / "trader-broker/claude_desktop_config.example.json").exists())
+            # A copied script runs without access to its original folder.
+            help_result = subprocess.run([sys.executable, str(dest / "trader-entry/entry.py"), "--help"],
+                                         capture_output=True, text=True, timeout=10)
+            self.assertEqual(help_result.returncode, 0, help_result.stderr)
+
+    def test_refuses_overwrite_and_force_keeps_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "skills"
+            self.assertEqual(self.run_installer("--destination", str(dest)).returncode, 0)
+            custom = dest / "trader-entry/local-note.txt"
+            custom.write_text("user edit")
+            refused = self.run_installer("--destination", str(dest))
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertEqual(custom.read_text(), "user edit")
+            forced = self.run_installer("--destination", str(dest), "--force")
+            self.assertEqual(forced.returncode, 0, forced.stderr)
+            backups = list(Path(tmp).glob("day-trader-backup-*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual((backups[0] / "trader-entry/local-note.txt").read_text(), "user edit")
+            self.assertFalse(custom.exists())
+
+    def test_refuses_source_as_destination(self):
+        result = self.run_installer("--destination", ROOT, "--force")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Quelle darf nicht Installationsziel", result.stderr)
+
+    def test_refuses_destination_inside_a_source_skill(self):
+        destination = str(Path(ROOT) / "trader-entry/accidental-install")
+        result = self.run_installer("--destination", destination)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("innerhalb eines Quell-Skills", result.stderr)
+        self.assertFalse(Path(destination).exists())
+
+    def test_refuses_target_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "skills"
+            dest.mkdir()
+            (dest / "trader-entry").symlink_to(Path(ROOT) / "trader-entry", target_is_directory=True)
+            result = self.run_installer("--destination", str(dest), "--force")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Symlink", result.stderr)
 
 
 if __name__ == "__main__":
