@@ -1,0 +1,115 @@
+name: daytrader
+
+x-app: &app
+  image: daytrader-app:local
+  build:
+    context: .
+    target: app
+  restart: unless-stopped
+  init: true
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "3"}
+
+services:
+  app:
+    <<: *app
+    command: [server]
+    environment:
+      DAYTRADER_MODE: ${DAYTRADER_MODE:-production}
+      DAYTRADER_DATA_DIR: /data
+      PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
+      TR_SNAPSHOT_FILE: /tr-data/tr-readonly.json
+    expose: ["3000"]
+    volumes:
+      - app_data:/data
+      - tr_snapshot:/tr-data:ro
+    healthcheck:
+      test: [CMD, python, /app/deploy/healthcheck.py, app]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  monitor:
+    <<: *app
+    command: [monitor]
+    environment:
+      DAYTRADER_MODE: ${DAYTRADER_MODE:-production}
+      DAYTRADER_DATA_DIR: /data
+      MONITOR_INTERVAL_SECONDS: ${MONITOR_INTERVAL_SECONDS:-}
+      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
+      TR_SNAPSHOT_FILE: /tr-data/tr-readonly.json
+    volumes:
+      - app_data:/data
+      - tr_snapshot:/tr-data:ro
+    secrets: [openai_api_key]
+    healthcheck:
+      test: [CMD, python, /app/deploy/healthcheck.py, monitor]
+      interval: 60s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    tmpfs: [/tmp]
+    depends_on:
+      app: {condition: service_healthy}
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+
+  tr-sync:
+    <<: *app
+    profiles: [trade-republic]
+    image: daytrader-tr-sync:local
+    build:
+      context: .
+      target: tr-sync
+    command: [tr-sync]
+    environment:
+      DAYTRADER_DATA_DIR: /data
+      TR_SYNC_INTERVAL_SECONDS: ${TR_SYNC_INTERVAL_SECONDS:-300}
+      TR_CONFIRM_EUR: ${TR_CONFIRM_EUR:-false}
+    volumes:
+      - tr_snapshot:/tr-data
+    secrets: [tr_session, tr_account]
+    healthcheck:
+      test: [CMD, python, /app/deploy/healthcheck.py, tr-sync]
+      interval: 60s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+
+volumes:
+  app_data:
+  tr_snapshot:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  openai_api_key:
+    file: ./secrets/openai_api_key
+  tr_session:
+    file: ./secrets/tr_session
+  tr_account:
+    file: ./secrets/tr_account

@@ -1,0 +1,4 @@
+id;date;type;isin;name;quantity;price;fee;tax;cash;currency
+funding-1;2026-12-01T09:00:00+01:00;deposit;;;;;;;10000.00;EUR
+buy-1;2026-12-01T10:00:00+01:00;buy;DE0007164600;SAP SE;2;220.00;1.00;0.00;-441.00;EUR
+sell-1;2026-12-02T10:00:00+01:00;sell;DE0007164600;SAP SE;1;225.00;1.00;0.00;224.00;EUR

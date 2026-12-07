@@ -1,0 +1,4 @@
+Datum;Typ;Wert;Notiz;ISIN;Stück;Gebühren;Steuern;ISIN2;Stück2
+2026-12-01T09:00:00;Einlage;10000,00;Beispiel-Einlage;;;;;;
+2026-12-01T10:00:00;Kauf;-441,00;SAP SE;DE0007164600;2;1,00;0,00;;
+2026-12-02T10:00:00;Verkauf;224,00;SAP SE;DE0007164600;1;1,00;0,00;;

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Privater Zugang · Day Trader</title>
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <main>
+    <a class="brand" href="/login"><span class="mark" aria-hidden="true">D</span> DAY TRADER</a>
+    <section class="card" aria-labelledby="title">
+      <p class="eyebrow">DEINE PRIVATE PAPER-TRADING-VORSCHAU</p>
+      <h1 id="title">Willkommen zurück.</h1>
+      <p class="intro">Melde dich mit deinem privaten App-Zugangscode an.</p>
+      <form id="login-form">
+        <label for="access-code">App-Zugangscode</label>
+        <input id="access-code" name="code" type="password" autocomplete="current-password" required maxlength="200" spellcheck="false" autocapitalize="off" aria-describedby="code-hint">
+        <p id="code-hint" class="hint">Verwende den separat erhaltenen Code für diese Vorschau.</p>
+        <button type="submit">Vorschau öffnen <span aria-hidden="true">→</span></button>
+        <p id="login-status" role="status" aria-live="polite"></p>
+      </form>
+      <div class="note"><span aria-hidden="true">◉</span><p>500 € virtuelles Startkapital · ausschließlich fiktive Daten.<br>Keine Verbindung zu deinem echten Depot.</p></div>
+    </section>
+    <p class="footer">Privater Zugang · Sitzung für bis zu 8 Stunden</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "currency": "EUR",
+  "as_of": "2026-12-02T10:00:00+01:00",
+  "cash": "9783.00",
+  "positions": [{"isin": "DE0007164600", "name": "SAP SE", "quantity": "1", "average_cost": "220.50", "price": "225.00"}]
+}
