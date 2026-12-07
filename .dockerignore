@@ -33,6 +33,8 @@
 !deploy/
 !deploy/**
 !LICENSE
+!licenses/
+!licenses/**
 **/__pycache__
 **/*.pyc
 **/access-code.txt

@@ -165,6 +165,15 @@ Korrelationen. Sie ist keine Prognose.
 
 ## Trade Republic: ausschließlich lesend
 
+Für den ersten echten Verbindungstest **nur auf deinem iPhone** gibt es einen
+separaten kostenlosen lokalen Leser: [iPhone-Anleitung](docs/TR_IPHONE_LOCAL.md).
+Er verwendet reguläre V2-Anmeldung/2FA, erkennt das eigene Depot automatisch,
+liest Cash, Stückzahlen und Transaktionen und erneuert die Sitzung über den
+regulären Session-Endpunkt. Zugangsdaten und Cookies bleiben ausschließlich
+im Arbeitsspeicher auf deinem Gerät. Die Cloud-Vorschau erhält sie nicht.
+Ein erfolgreicher Echtgeld-Depotabruf ist erst nach deiner lokalen Anmeldung
+nachgewiesen; Offline-Prüfungen ersetzen diesen Schritt nicht.
+
 [Quellcode- und Sicherheitsprüfung](docs/TRADE_REPUBLIC_REVIEW.md) von
 `abuaz01/trclient` und `pytr-org/pytr`, mit untersuchten Commit-IDs und
 Dateiverweisen. Beide Bibliotheken können auch echte Schreibaktionen auslösen.

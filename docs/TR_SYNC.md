@@ -1,5 +1,11 @@
 # Lesende Trade-Republic-Synchronisation
 
+Für einen ersten echten Abruf ohne Server und ohne gespeicherte Zugangsdaten
+nutze den separaten [lokalen iPhone-Test](TR_IPHONE_LOCAL.md). Er ergänzt die
+reguläre Anmeldung/2FA, Session-Erneuerung und paginierte Transaktionen. Der
+hier beschriebene bestehende Server-Worker bleibt ein reiner Snapshot-Leser
+ohne eigene Sitzungserneuerung und ohne Transaktionshistorie.
+
 Der optionale Prozess `python3 -m daytrader.tr_sync` liest echte Depotbestände und Cash über die **inoffizielle** Trade-Republic-WebSocket-Schnittstelle. Er schreibt einen normalisierten lokalen EUR-Snapshot. Er besitzt keinen Login-, Session-Refresh-, Order-, Storno-, Sparplan- oder Auszahlungsweg. Er benötigt keine OpenAI-Verbindung. Die Webanwendung erhält ausschließlich die Snapshot-Datei, niemals Cookies, PIN, Telefonnummer oder Depotnummer.
 
 Der Prozess kann auf einem unabhängigen Linux-Server dauerhaft laufen. Eine abgelaufene Broker-Sitzung kann er ausdrücklich **nicht selbst erneuern**. Insbesondere kann `tr_session` sehr kurzlebig sein. Unbeaufsichtigter Serverbetrieb ist deshalb keine Zusage über eine ununterbrochen verfügbare Broker-Sitzung. Eine Erneuerung muss außerhalb der Webanwendung durch den Kontoinhaber erfolgen. Der Worker lädt die Session-Datei bei jedem Durchlauf neu. Bei Fehlern bleibt der letzte erfolgreiche Snapshot mit seinem ursprünglichen Zeitstempel erhalten; er darf nicht als aktueller Depotstand dargestellt werden.
