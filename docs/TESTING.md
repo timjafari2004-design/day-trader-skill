@@ -1,5 +1,34 @@
 # Prüfung und Reproduzierbarkeit
 
+## Serverausbau, 7. Dezember 2026
+
+Mit Fokus auf die notwendigen Prüfungen wurden **111 gezielte Python-Tests**
+erfolgreich ausgeführt: Authentifizierung, Demo, alle elf Skill-Runner,
+HTTP-Zugriffsschutz, Kostenreservierung, Limits/Not-Aus, Monitor, Sync,
+Deployment und Erhaltung der Originalskripte. Nach der letzten Präzisierung
+des Tagesverlustlimits bestanden die vier betroffenen Integrationstests
+erneut. Backup/Wiederherstellung wurden separat mit fünf Tests geprüft.
+
+Docker praktisch geprüft: optimiertes App-Image gebaut, Nichtroot-/Read-only-
+Betrieb, Healthcheck, Anmeldung, 500-EUR-Konto, kein OpenAI-Secret im Webserver,
+Neustart mit Datenerhalt sowie Offline-Monitor im Container. Compose- und
+Shell-Syntax geprüft. Das optionale TR-Image konnte in der Cloud wegen der
+zusätzlichen Proxy-CA nicht fertig gebaut werden; TLS-Prüfung wurde nicht
+abgeschaltet. Der erste Broker-Abruf benötigt eine lokal eingerichtete Sitzung.
+
+Ein einmaliger öffentlicher Yahoo-Abruf für SAP.DE lieferte erfolgreich Kurs-
+und Nachrichtendaten; OpenAI war dabei deaktiviert und es gab null KI-Aufrufe.
+Keine echten Depotdaten oder Brokerzugänge wurden verwendet.
+
+`tests/preview_ui.cjs`: Chromium mit iPhone-13-Touch-Emulation, sechs Bereiche,
+Anmeldung, elf echte Original-Skill-Läufe auf synthetischen Daten, Gewinn und
+Verlust, Journal nach Reload, Limits, Not-Aus, Export und Logout erfolgreich.
+axe WCAG 2.1 A/AA: null gemeldete Verstöße. Safari/WebKit und ein physisches
+iPhone wurden nicht geprüft. [Screenshot](screenshots/preview-chromium-iphone.png).
+
+Die folgenden Abschnitte dokumentieren zusätzlich die frühere Baseline.
+
+
 Geprüfte Ausgangsrevision des vorhandenen Projekts:
 `3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd`.
 Die elf Original-Python-Werkzeuge und `LICENSE` sind bytegleich erhalten.
@@ -92,7 +121,11 @@ Testdaten, keine Nutzerdepotdaten.
 
 Es wurden keine echten Brokerzugänge oder echten Orders getestet. Die
 Quellcodeprüfung der Fremdbibliotheken ist statisch und kein vollständiger
-Penetrations- oder Dependency-Audit. Live-Marktdaten, Broker-Login und
-automatische Synchronisierung sind keine Funktionen dieser Version.
+Penetrations- oder Dependency-Audit. Der Produktions-Worker liest öffentliche
+Live-Daten. Der optionale Depot-Synchronisierer benötigt eine gültige externe
+Sitzung; Broker-Login und Session-Erneuerung sind keine Aufgaben des App-Prozesses.
+Die OpenAI-Integration wurde mit simulierten API-Antworten geprüft, ohne
+kostenauslösende echte API-Aufrufe. Öffentliches HTTPS benötigt die eigene
+Domain und wird erst bei der Installation vom Betreiber eingerichtet.
 Kalender-Sonderfälle außerhalb des gepflegten Regelkalenders und tatsächliche
 Ausführungspreise sind vor einer manuellen Order extern zu prüfen.

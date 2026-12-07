@@ -16,15 +16,15 @@ python3 -m daytrader.server --host 127.0.0.1 --port 3000
 authentifizierte Cloud-Preview nutzen. Für eine bestehende Cloud-Preview:
 
 ```bash
-python3 -m daytrader.server --host 0.0.0.0 --port 3000 \
-  --public-origin https://DEINE-PREVIEW-DOMAIN
+python3 -m daytrader.server --demo --require-auth --data-dir .preview-data \
+  --host 0.0.0.0 --port 3000 --public-origin https://DEINE-PREVIEW-DOMAIN
 ```
 
 Origin muss exakt dem angezeigten Preview-Link entsprechen, ohne Pfad.
-Host-/Origin-Prüfungen sind keine Anmeldung. Diese Anwendung hat keine eigene
-Mehrbenutzerauthentifizierung. Nicht direkt mit Depotdaten ins öffentliche
-Internet stellen. Die persönliche Cloud-Preview stellt die Zugangskontrolle
-bereit. Ein Portkonflikt wird als Startfehler gemeldet; die App wechselt nicht
+Host-/Origin-Prüfungen ersetzen keine Anmeldung. Der Server erzwingt bei
+externem Binding die eigene Anmeldung und eine HTTPS-Origin. Die persönliche
+Cloud-Preview ist zusätzlich zugriffsgeschützt. Den lokalen App-Zugangscode
+aus `.preview-data/auth/access-code.txt` nur dem Eigentümer zustellen. Ein Portkonflikt wird als Startfehler gemeldet; die App wechselt nicht
 heimlich auf einen anderen Port.
 
 ## Datenhaltung und Sicherung
@@ -103,8 +103,8 @@ fest definierte Portfolio-/Cash-Payloads. Es gibt keine SDK-Instanz, generische
 Request-Route, PIN-Eingabe oder Anmeldung in der App. Die Weboberfläche nutzt
 `ImportStore`, keine direkte Brokerverbindung.
 
-Der Transport ist eine Schnittstelle für spätere isolierte Synchronisierung,
-kein mitgelieferter automatischer Live-Sync. Niemals die vollständige pytr-
+Der optionale Dienst `daytrader.tr_sync` nutzt diese Grenze für periodisches
+Lesen; Einrichtung und manuelle Sitzungserneuerung stehen in [TR_SYNC.md](TR_SYNC.md). Niemals die vollständige pytr-
 oder trclient-API als Agentenwerkzeug exponieren. Näheres zur Prüfung und zu
 Session-Risiken: [Trade-Republic-Review](TRADE_REPUBLIC_REVIEW.md).
 
@@ -145,3 +145,17 @@ Vorschlag-Felder:
 Das ist ein historisches Beispiel; es wird heute wegen Kursalter abgelehnt.
 `side: sell` kann nur gehaltene Paper-Stücke schließen, ohne Stop/Ziel.
 Es existieren keine Live-Order-/Login-Endpunkte.
+
+## Eigener Server und Hintergrunddienste
+
+Für unabhängigen Dauerbetrieb die [iPhone-Installationsanleitung](IPHONE_INSTALL.md)
+verwenden. Docker-Konfiguration, HTTPS, Neustarts, Secret-Dateien und Backups
+sind dort vollständig beschrieben. Sie benötigen keine Codex-Verbindung.
+Die Originalwerkzeuge bleiben unverändert. Live-Markt-/News-Daten werden nur
+im Produktions-Worker gelesen; die persönliche Demo bleibt vollständig fiktiv.
+
+Neue geschützte Endpunkte: `GET /api/operations`, `POST /api/settings`,
+`POST /api/emergency-stop`, `POST /api/skills/run`. Anmeldung über
+`POST /api/login`, Abmeldung über `POST /api/logout`. Alle Änderungen außer
+Login benötigen Sitzung und CSRF-Token. `/api/health` ist öffentlich und gibt
+ausschließlich `{"ok":true}` aus.

@@ -15,6 +15,47 @@ erhalten. Ursprung: [Jake Schincariol](https://github.com/Jakeschincariol/day-tr
 Die ursprüngliche [MIT-Lizenz](LICENSE) einschließlich Copyright bleibt bestehen.
 Die ursprüngliche Dokumentation liegt unter [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
 
+## Unabhängiger 24/7-Betrieb auf einem eigenen Server
+
+Die Docker-Installation läuft ohne Codex, ChatGPT-Abonnement oder Codex-Limits.
+Ein Webdienst mit eigener Anmeldung, ein Monitor-Worker und ein HTTPS-Proxy
+starten nach Abstürzen und Serverneustarts automatisch. Daten liegen in
+persistenten Volumes. Der optionale Trade-Republic-Leser ist ein separater
+Prozess mit nur lesend eingebundenem Snapshot für die Oberfläche.
+
+**Vom iPhone installieren:** [Schritt-für-Schritt-Anleitung](docs/IPHONE_INSTALL.md).
+Sie enthält Server-/DNS-Einrichtung, kopierbare Befehle, Anmeldung, optionale
+API- und TR-Secrets, Updates, Backup und Wiederherstellung. Solange PR #1 noch
+nicht zusammengeführt ist, den Branch `codex/openai-paper-trading` verwenden.
+
+```bash
+git clone --branch codex/openai-paper-trading https://github.com/timjafari2004-design/day-trader-skill.git
+cd day-trader-skill
+cp .env.example .env
+# Eigene DOMAIN in .env eintragen; Docker gemäß Anleitung installieren.
+bash deploy/bootstrap.sh
+docker compose up -d --build
+docker compose exec app cat /data/auth/access-code.txt
+```
+
+Produktionsmodus: frisches Paper-Konto mit 500 EUR; keine echten Orderpfade.
+Die Markt-/Nachrichtenüberwachung nutzt öffentliche Quellen und die
+Originalstrategien. OpenAI ist optional und standardmäßig deaktiviert, mit
+Cache, Aufruflimit und vorab reserviertem Tagesbudget. Nur öffentliche
+Marktzusammenfassungen werden an die API geschickt, keine Depotdaten.
+Anbieterrechnung und konfigurierbare Kostenschätzung bleiben getrennt.
+
+Unter **Betrieb & Kosten**: Watchlist, Intervall, Riskolimits, Not-Aus,
+Datenstatus, Analysehinweise und Kostenannahmen für VPS/Domain/Backup/API.
+Defaults: fünf Minuten, höchstens vier KI-Aufrufe pro Tag, 0,05 USD Tagesbudget;
+KI aus. VPS-/Domain-/Backupkosten sind eigene Preisannahmen, keine erfassten
+Anbieterrechnungen. [Monitoring und API-Kosten](docs/MONITOR.md).
+
+Alle elf Skills lassen sich zusätzlich direkt in der Oberfläche mit
+vollständig fiktiven Daten ausführen. Diese USD-Strategiesandbox bleibt vom
+EUR-Paper-Konto getrennt. Die persönliche Vorschau verwendet ausschließlich
+fiktive Daten und eine eigene gespeicherte Simulationsuhr.
+
 ## Lokal starten
 
 Für die neue Anwendung: Python **3.11 oder neuer**, einschließlich SQLite und
@@ -44,12 +85,15 @@ python3 -m daytrader.server --port 3000 --data-dir .local-data
 python3 -m unittest discover -s tests -v
 ```
 
-Bei Cloud-Previews auf `0.0.0.0` binden und die exakte vertrauenswürdige
-Preview-Origin mit `--public-origin https://DEINE-PREVIEW-DOMAIN` angeben.
+Für eine persönliche Testvorschau `--demo --require-auth --data-dir .preview-data`
+verwenden. Bei Cloud-Previews außerdem auf `0.0.0.0` binden und die exakte
+HTTPS-Origin mit `--public-origin https://DEINE-PREVIEW-DOMAIN` angeben.
+Der unabhängige Servermodus verwendet `--production --require-auth`.
 Die Hostprüfung begrenzt zulässige Hosts; POST benötigt ein CSRF-Token und
 prüft eine vorhandene Origin.
-Die App selbst besitzt keine Mehrbenutzer-Anmeldung: nur lokal oder hinter
-einer authentifizierten persönlichen Vorschau betreiben.
+Die eigene Anmeldung verwendet einen starken privaten App-Zugangscode,
+sichere Sitzungscookies und Schutz vor wiederholten Anmeldeversuchen.
+Nicht authentifizierter Zugriff auf Depot, Export oder Steuerung wird abgewiesen.
 [Einrichtung, Betrieb und API](docs/SETUP.md).
 
 ## Die elf Skills installieren
@@ -82,9 +126,10 @@ Daten analysieren, aber keine Skriptausführung ersetzen.
 | `$trader-analyst` | SEC-XBRL, Quartale und TTM |
 | `$trader-pelosi` | Öffentliche House-PTR-Handelsmeldungen |
 
-Der gesamte US-Workflow bleibt per CLI verfügbar. Das Dashboard bindet
-Einstieg, Ausstiegsplan und Time Machine als historische Offline-Analyse ein;
-die übrigen Werkzeuge werden mit ihren CLI-Befehlen aufgeführt. Öffentliche
+Der gesamte US-Workflow bleibt per CLI verfügbar. Das Dashboard bietet alle
+elf Werkzeuge mit erfundenen Testdaten und zusätzlich die historische
+Offline-Analyse im lokalen/Produktionsmodus. Der eigenständige Worker nutzt
+Scanner- und Nachrichtenfunktionen für seine laufende öffentliche Analyse. Öffentliche
 Datenabfragen der ursprünglichen Werkzeuge sind von deren Quellen und
 Netzwerkzugang abhängig. Für SEC-Abfragen `SEC_USER_AGENT` auf eine eigene
 Kontaktkennung setzen; keine Zugangsdaten hinterlegen.
@@ -94,7 +139,8 @@ Kontaktkennung setzen; keine Zugangsdaten hinterlegen.
 Vorschläge benötigen ISIN mit gültiger Prüfziffer, Stückzahl, EUR-Geld-/Briefkurs,
 Kurszeitpunkt und Handelsplatz. Kauf zum Brief-, Verkauf zum Geldkurs, zuzüglich
 konfigurierter Slippage und Gebühren. Defaults: 1 EUR je Ausführung, höchstens
-5.000 EUR je Position, 100 EUR geplanter Verlust einschließlich beider Gebühren,
+500 EUR je Position, 25 EUR geplanter Verlust einschließlich beider Gebühren
+und 25 EUR realisierter Tagesverlust,
 100 Basispunkte Spread und 120 Sekunden Kursalter. Stop und Ziel müssen einen
 Kauf einrahmen. Kein Margin, Shortselling oder Optionshandel.
 
@@ -126,9 +172,11 @@ Dateiverweisen. Beide Bibliotheken können auch echte Schreibaktionen auslösen.
 beiden Bibliotheken als Laufzeitabhängigkeit eingebunden.
 
 Die eigene Depot-Schnittstelle bietet lokale Snapshots und einen begrenzten,
-injektierbaren Leser. Der App-Prozess verarbeitet nur Dateien und lokale
-Transaktionsimporte; ein automatischer Broker-Login/Live-Sync ist nicht
-implementiert. PIN, Cookies und Sessiondateien gehören weder in Chat, Git
+injektierbaren Leser. Der App-Prozess verarbeitet nur Snapshots und lokale
+Transaktionsimporte. Ein separater optionaler Leser synchronisiert regelmäßig
+Bestand/Cash über eine extern eingerichtete gültige Sitzung. Es gibt keinen
+automatischen Broker-Login oder Session-Refresh; abgelaufene Sitzungen müssen
+lokal erneuert werden. [Lesesynchronisierung einrichten](docs/TR_SYNC.md). PIN, Cookies und Sessiondateien gehören weder in Chat, Git
 noch in das Dashboard.
 
 Import zuerst prüfen, dann lokal übernehmen: normalisierte CSV/JSON sowie
